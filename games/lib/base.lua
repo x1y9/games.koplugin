@@ -349,7 +349,15 @@ function Base:refresh(mode)
     if not self._shown or self._closed then return end
     self.refresh_count = self.refresh_count + 1
     if not mode then
-        mode = (self.refresh_count % (self.full_every or 30) == 0) and "full" or "ui"
+        -- A periodic full refresh clears e-ink ghosting, but it flashes and
+        -- blocks the screen for a moment.  Arcade games call refresh() many
+        -- times per second, so doing it on a refresh counter would flash every
+        -- few seconds and make them unplayable.  Only refresh fully while no
+        -- animation timer is running; the explicit "full" at game over/pause
+        -- still cleans up the ghosting afterwards.
+        local every = self.full_every or 30
+        local due = every > 0 and self.refresh_count % every == 0
+        mode = (due and not self.timer_on) and "full" or "ui"
     end
     UIManager:setDirty(self, mode)
 end
