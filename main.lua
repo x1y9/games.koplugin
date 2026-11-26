@@ -101,9 +101,10 @@ end
 
 function Games:showRecords()
     local lines = { _("游戏记录"), "" }
-    for _, cat in ipairs(CATEGORIES) do
+    -- 注意：循环变量不能用 `_`，否则会遮蔽顶部的 gettext 函数 `_`。
+    for i, cat in ipairs(CATEGORIES) do
         lines[#lines + 1] = "【" .. cat.text .. "】"
-        for _, g in ipairs(cat.games) do
+        for j, g in ipairs(cat.games) do
             local best = tonumber(G_reader_settings:readSetting("games_" .. g.name .. "_best"))
             local wins = tonumber(G_reader_settings:readSetting("games_" .. g.name .. "_wins"))
             local parts = {}
@@ -115,7 +116,8 @@ function Games:showRecords()
     end
     UIManager:show(InfoMessage:new{
         text = table.concat(lines, "\n"),
-        width = math.floor(Device.screen:getWidth() * 0.86),
+        width_factor = 0.86,
+        height = math.floor(Device.screen:getHeight() * 0.75),
     })
 end
 
