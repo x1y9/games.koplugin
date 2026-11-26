@@ -99,6 +99,10 @@ function Base:optValue(id)
     end
 end
 
+function Base:_optionLabel(def)
+    return def.label .. "：" .. (def.values[self:opt(def.id)] or "?")
+end
+
 function Base:cycleOption(id)
     for _, def in ipairs(self.option_defs) do
         if def.id == id then
@@ -107,7 +111,7 @@ function Base:cycleOption(id)
             G_reader_settings:saveSetting(self:_optionKey(id), v)
             if self.onOptionChanged then self:onOptionChanged(id) end
             self:updateLayout()
-            self:refresh("full")
+            self:refresh("ui")
             return
         end
     end
@@ -468,10 +472,24 @@ function Base:showSettings()
     self:closeDialog()
     local buttons = {}
     for _, def in ipairs(self.option_defs) do
-        local label = def.label .. "：" .. (def.values[self:opt(def.id)] or "?")
+        local btn_id = "games_opt_" .. def.id
         buttons[#buttons + 1] = {{
-            text = label,
-            callback = function() self:cycleOption(def.id) end,
+            id = btn_id,
+            text = self:_optionLabel(def),
+            callback = function()
+                self:cycleOption(def.id)
+                -- Update the tapped button in place. Without this, the new
+                -- value would only show after closing and reopening settings.
+                local btn = self.dialog and self.dialog.getButtonById
+                    and self.dialog:getButtonById(btn_id)
+                if btn and btn.setText then
+                    btn:setText(self:_optionLabel(def), btn.width)
+                    UIManager:setDirty(self.dialog, "ui")
+                else -- old KOReader without button ids: rebuild the dialog
+                    self:closeDialog()
+                    self:showSettings()
+                end
+            end,
         }}
     end
     buttons[#buttons + 1] = {{
