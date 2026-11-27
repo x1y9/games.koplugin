@@ -166,6 +166,10 @@ function M:moveTo(kind, dest)
             self:pushHistory()
             table.remove(src, s.index)
             self.found[dest][#self.found[dest] + 1] = moving[1]
+            -- A card leaving a tableau column exposes the one below it.
+            if s.kind == "tableau" and #src > 0 then
+                src[#src].up = true
+            end
         end
     elseif kind == "tableau" and (dest ~= s.pile or s.kind ~= "tableau") then
         local target = self.tableau[dest]
