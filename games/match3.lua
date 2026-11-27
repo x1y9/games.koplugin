@@ -136,7 +136,7 @@ function M:resolve()
             self.message = _("没有可消的组合，已自动重排")
         end
         self.new_record = self:setBest(self.score, "best")
-        self:refresh("full")
+        self:refresh()
         return
     end
     self.combo = self.combo + 1

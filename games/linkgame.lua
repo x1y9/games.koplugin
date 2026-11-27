@@ -204,7 +204,7 @@ function M:checkEnd()
     elseif not self:hasMoves() then
         self:shuffleBoard()
         self.message = _("没有可连的图案，已自动重排")
-        self:refresh("full")
+        self:refresh()
     end
 end
 

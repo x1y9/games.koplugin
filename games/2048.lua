@@ -130,6 +130,7 @@ function M:move(dir)
     if not self:hasMoves() then
         self.over = true
         self.message = _("没有可以移动的格子了")
+        self:refresh("full")
     end
 end
 

@@ -20,6 +20,7 @@ local COLS, ROWS = 12, 14
 local FIELD_W, FIELD_H = 25, 29
 local SHOOT_X, SHOOT_Y = 12.5, 26.5
 local STEP_SQRT = 1.73205
+local SHOT_INTERVAL, SHOT_SPEED = 0.05, 1.35
 local KIND_NAME = { "", _("实心"), _("圆环"), _("叉号"), _("横纹") }
 
 local function atan2(y, x)
@@ -47,6 +48,7 @@ function M:resetGame()
     self.won = false
     self.message = nil
     self.geom = nil
+    self.shot = nil
 end
 
 function M:neighbors(r, c)
@@ -142,26 +144,33 @@ function M:removeFloating()
 end
 
 function M:shoot()
-    if self.over or self.won or not self.geom then return end
-    local px, py = SHOOT_X, SHOOT_Y
+    if self.over or self.won or not self.geom or self.shot then return end
     local vx, vy = math.cos(self.angle), math.sin(self.angle)
     if vy > -0.05 then vy = -0.05 end
-    local step = 0.18
-    local guard = 0
-    while guard < 600 do
-        guard = guard + 1
-        px = px + vx * step
-        py = py + vy * step
-        if px < 1 then px = 1 vx = -vx end
-        if px > FIELD_W - 1 then px = FIELD_W - 1 vx = -vx end
-        local hit = py < 1
+    self.shot = { x = SHOOT_X, y = SHOOT_Y, vx = vx, vy = vy }
+    self:startTimer(SHOT_INTERVAL)
+end
+
+function M:step()
+    local shot = self.shot
+    if not shot then
+        self:stopTimer()
+        return
+    end
+    -- Substeps keep the collision check accurate while the bubble visibly moves.
+    for _ = 1, 3 do
+        shot.x = shot.x + shot.vx * SHOT_SPEED / 3
+        shot.y = shot.y + shot.vy * SHOT_SPEED / 3
+        if shot.x < 1 then shot.x = 1 shot.vx = -shot.vx end
+        if shot.x > FIELD_W - 1 then shot.x = FIELD_W - 1 shot.vx = -shot.vx end
+        local hit = shot.y < 1
         if not hit then
             for r = 1, ROWS do
                 for c = 1, COLS do
                     if self.board[r][c] ~= 0 then
                         local cx = (c - 1) * 2 + (r % 2 == 1 and 1 or 0) + 1
                         local cy = (r - 0.5) * STEP_SQRT
-                        if (px - cx) ^ 2 + (py - cy) ^ 2 < 3.9 then
+                        if (shot.x - cx) ^ 2 + (shot.y - cy) ^ 2 < 3.9 then
                             hit = true
                             break
                         end
@@ -170,8 +179,17 @@ function M:shoot()
                 if hit then break end
             end
         end
-        if hit then break end
+        if hit then
+            if shot.y < 1 then shot.y = 1 end
+            self.shot = nil
+            self:stopTimer()
+            self:placeShot(shot.x, shot.y)
+            return
+        end
     end
+end
+
+function M:placeShot(px, py)
     if py < 1 then py = 1 end
     local best, br, bc = 1e9, 1, 1
     for r = 1, ROWS do
@@ -224,7 +242,7 @@ function M:onContentTap(x, y)
         self:newGame()
         return
     end
-    if not self.geom then return end
+    if not self.geom or self.shot then return end
     local fx = (x - self.geom.x) / self.geom.scale
     local fy = (y - self.geom.y) / self.geom.scale
     local dx, dy = fx - SHOOT_X, fy - SHOOT_Y
@@ -234,7 +252,7 @@ function M:onContentTap(x, y)
 end
 
 function M:onDirection(dir)
-    if self.over then return end
+    if self.over or self.shot then return end
     if dir == "left" then
         self.angle = math.max(-math.pi + 0.2, self.angle - 0.09)
     elseif dir == "right" then
@@ -247,7 +265,7 @@ function M:onSelect()
 end
 
 function M:onControl(id)
-    if id == "swap" and not self.over then
+    if id == "swap" and not self.over and not self.shot then
         self.current, self.next = self.next, self.current
     elseif id == "restart" then
         self:newGame()
@@ -303,16 +321,22 @@ function M:drawContent(bb, area)
         end
     end
     local vx, vy = math.cos(self.angle), math.sin(self.angle)
-    for t = 2, 8, 2 do
-        local px = SHOOT_X + vx * t
-        local py = SHOOT_Y + vy * t
-        if px < 1 then px = 2 - px end
-        if px > FIELD_W - 1 then px = 2 * (FIELD_W - 1) - px end
-        if py < 1 then break end
-        U.fill(bb, gx + px * scale - 1, gy + py * scale - 1, 2, 2, U.BLACK)
+    if not self.shot then
+        for t = 2, 8, 2 do
+            local px = SHOOT_X + vx * t
+            local py = SHOOT_Y + vy * t
+            if px < 1 then px = 2 - px end
+            if px > FIELD_W - 1 then px = 2 * (FIELD_W - 1) - px end
+            if py < 1 then break end
+            U.fill(bb, gx + px * scale - 1, gy + py * scale - 1, 2, 2, U.BLACK)
+        end
     end
     local sx, sy = gx + SHOOT_X * scale, gy + SHOOT_Y * scale
-    self:drawBubble(bb, sx, sy, rad, self.current)
+    if self.shot then
+        self:drawBubble(bb, gx + self.shot.x * scale, gy + self.shot.y * scale, rad, self.current)
+    else
+        self:drawBubble(bb, sx, sy, rad, self.current)
+    end
     self:drawBubble(bb, sx + rad * 3, sy + rad, math.floor(rad * 0.7), self.next)
     U.hline(bb, gx, gy + (FIELD_H - 1) * scale, w, thin, U.BLACK)
     U.border(bb, gx - thin, gy - thin, w + thin * 2, h + thin * 2, thin, U.BLACK)

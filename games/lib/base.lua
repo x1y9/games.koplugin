@@ -26,7 +26,6 @@ local Base = InputContainer:extend{
     title = "",
     help_text = "",
     best_lower = false,
-    full_every = 30,
 }
 
 local DIRECTION_KEYS = { up = true, down = true, left = true, right = true }
@@ -49,7 +48,6 @@ function Base:init()
     self.face_big = Font:getFace("cfont", 26)
     self.face_huge = Font:getFace("cfont", 32)
 
-    self.refresh_count = 0
     self._shown = false
     self._closed = false
     self._delayed = {}
@@ -351,19 +349,7 @@ end
 
 function Base:refresh(mode)
     if not self._shown or self._closed then return end
-    self.refresh_count = self.refresh_count + 1
-    if not mode then
-        -- A periodic full refresh clears e-ink ghosting, but it flashes and
-        -- blocks the screen for a moment.  Arcade games call refresh() many
-        -- times per second, so doing it on a refresh counter would flash every
-        -- few seconds and make them unplayable.  Only refresh fully while no
-        -- animation timer is running; the explicit "full" at game over/pause
-        -- still cleans up the ghosting afterwards.
-        local every = self.full_every or 30
-        local due = every > 0 and self.refresh_count % every == 0
-        mode = (due and not self.timer_on) and "full" or "ui"
-    end
-    UIManager:setDirty(self, mode)
+    UIManager:setDirty(self, mode or "ui")
 end
 
 function Base:startTimer(interval)
@@ -527,7 +513,6 @@ function Base:showMenu()
         callback = function()
             self:closeDialog()
             self:newGame()
-            self:refresh("full")
         end,
     }}
     buttons[#buttons + 1] = {{
@@ -548,7 +533,7 @@ function Base:showMenu()
         text = _("退出游戏"),
         callback = function()
             self:closeDialog()
-            UIManager:close(self)
+            UIManager:close(self, "full")
         end,
     }}
     self.dialog = ButtonDialog:new{
@@ -559,11 +544,11 @@ function Base:showMenu()
 end
 
 function Base:closeGame()
-    UIManager:close(self)
+    UIManager:close(self, "full")
 end
 
 function Base:onClose()
-    UIManager:close(self)
+    UIManager:close(self, "full")
     return true
 end
 
