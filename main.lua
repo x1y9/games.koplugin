@@ -50,6 +50,7 @@ local CATEGORIES = {
             { module = "games/game24",      name = "game24",      text = _("24点") },
             { module = "games/schulte",     name = "schulte",     text = _("舒尔特方格") },
             { module = "games/spotdiff",    name = "spotdiff",    text = _("找不同") },
+            { module = "games/2048",        name = "2048",        text = _("2048") },
         },
     },
     {
@@ -57,10 +58,10 @@ local CATEGORIES = {
         games = {
             { module = "games/snake",       name = "snake",       text = _("贪吃蛇") },
             { module = "games/tetris",      name = "tetris",      text = _("俄罗斯方块") },
-            { module = "games/2048",        name = "2048",        text = _("2048") },
             { module = "games/breakout",    name = "breakout",    text = _("打砖块") },
             { module = "games/dino",        name = "dino",        text = _("小恐龙") },
             { module = "games/flappy",      name = "flappy",      text = _("像素鸟") },
+            { module = "games/bubble",      name = "bubble",      text = _("泡泡龙") },
         },
     },
     {
@@ -70,13 +71,6 @@ local CATEGORIES = {
             { module = "games/freecell",    name = "freecell",    text = _("空当接龙") },
             { module = "games/spider",      name = "spider",      text = _("蜘蛛纸牌") },
             { module = "games/doudizhu",    name = "doudizhu",    text = _("斗地主") },
-        },
-    },
-    {
-        text = _("其他"),
-        games = {
-            { module = "games/life",        name = "life",        text = _("生命游戏") },
-            { module = "games/bubble",      name = "bubble",      text = _("泡泡龙") },
         },
     },
 }
