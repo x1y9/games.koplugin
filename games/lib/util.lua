@@ -10,6 +10,7 @@ local RenderText = require("ui/rendertext")
 local Screen = require("device").screen
 
 local U = {}
+math.randomseed(os.time())
 
 U.BLACK = Blitbuffer.COLOR_BLACK
 U.WHITE = Blitbuffer.COLOR_WHITE
