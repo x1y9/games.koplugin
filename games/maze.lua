@@ -59,6 +59,7 @@ function M:resetGame()
         else
             local c = candidates[U.randInt(#candidates)]
             self.walls[c[4]][c[3]] = false
+            self.grid[c[4]][c[3]] = true
             self.walls[c[2]][c[1]] = false
             self.grid[c[2]][c[1]] = true
             stack[#stack + 1] = { c[1], c[2] }

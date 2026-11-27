@@ -89,6 +89,13 @@ function M:placeMines(sx, sy)
         local c = cells[i]
         self.board[c[2]][c[1]] = -1
     end
+    for y = 1, self.n do
+        for x = 1, self.n do
+            if self.board[y][x] ~= -1 then
+                self.board[y][x] = self:countAt(x, y)
+            end
+        end
+    end
     self.started = true
     self.start_time = os.time()
 end
@@ -109,7 +116,8 @@ function M:reveal(x, y)
         local c = queue[qi]
         qi = qi + 1
         local cx, cy = c[1], c[2]
-        if not self.open[cy][cx] and not self.flag[cy][cx] then
+        if not self.open[cy][cx] and not self.flag[cy][cx]
+                and self.board[cy][cx] ~= -1 then
             self.open[cy][cx] = true
             self.revealed = self.revealed + 1
             if self.board[cy][cx] == 0 then

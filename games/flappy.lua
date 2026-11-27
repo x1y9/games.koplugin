@@ -22,6 +22,7 @@ local M = Base:extend{
 local W, H, GROUND = 100, 80, 70
 local BX, BR = 26, 4
 local PIPE_W, GAP = 13, 26
+local GRAVITY, FLAP_VELOCITY, MAX_FALL_SPEED = 0.22, -2.2, 2.6
 
 function M:onOptionChanged()
     self:newGame()
@@ -55,7 +56,7 @@ end
 function M:flap()
     if self.over then self:newGame() end
     if not self.running then self:startGame() end
-    self.vy = -3.1
+    self.vy = FLAP_VELOCITY
 end
 
 function M:onSelect()
@@ -72,7 +73,7 @@ end
 
 function M:step()
     if not self.running or self.over then return end
-    self.vy = self.vy + 0.26
+    self.vy = math.min(self.vy + GRAVITY, MAX_FALL_SPEED)
     self.bird_y = self.bird_y + self.vy
     if self.bird_y + BR >= GROUND then
         self.bird_y = GROUND - BR
