@@ -1,5 +1,5 @@
 --[[--
-36 款为墨水屏设计的小游戏。
+35 款为墨水屏设计的小游戏。
 
 The plugin is a thin shell: every game lives in its own module under
 games/ and shares the window/input/refresh logic from lib/base.lua.
@@ -42,14 +42,19 @@ local CATEGORIES = {
             { module = "games/klotski",     name = "klotski",     text = _("华容道") },
             { module = "games/fifteen",     name = "fifteen",     text = _("数字华容道") },
             { module = "games/maze",        name = "maze",        text = _("迷宫") },
+            { module = "games/hanoi",       name = "hanoi",       text = _("汉诺塔") },
+            { module = "games/game24",      name = "game24",      text = _("24点") },
+        },
+    },
+    {
+        text = _("休闲"),
+        games = {
             { module = "games/puzzle",      name = "puzzle",      text = _("拼图") },
             { module = "games/memory",      name = "memory",      text = _("记忆翻牌") },
             { module = "games/linkgame",    name = "linkgame",    text = _("连连看") },
             { module = "games/match3",      name = "match3",      text = _("消消乐") },
-            { module = "games/hanoi",       name = "hanoi",       text = _("汉诺塔") },
-            { module = "games/game24",      name = "game24",      text = _("24点") },
-            { module = "games/schulte",     name = "schulte",     text = _("舒尔特方格") },
             { module = "games/spotdiff",    name = "spotdiff",    text = _("找不同") },
+            { module = "games/schulte",     name = "schulte",     text = _("舒尔特方格") },
             { module = "games/2048",        name = "2048",        text = _("2048") },
         },
     },
