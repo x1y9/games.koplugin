@@ -436,18 +436,18 @@ function Base:closeDialog()
         end
         self.dialog = nil
     end
-    if self.info then
-        if not UIManager.isWidgetShown or UIManager:isWidgetShown(self.info) then
-            pcall(function() UIManager:close(self.info) end)
+    if self.info_msg then
+        if not UIManager.isWidgetShown or UIManager:isWidgetShown(self.info_msg) then
+            pcall(function() UIManager:close(self.info_msg) end)
         end
-        self.info = nil
+        self.info_msg = nil
     end
 end
 
 function Base:info(text)
     self:closeDialog()
-    self.info = InfoMessage:new{ text = text }
-    UIManager:show(self.info)
+    self.info_msg = InfoMessage:new{ text = text }
+    UIManager:show(self.info_msg)
 end
 
 function Base:getMenuButtons()

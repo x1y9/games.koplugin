@@ -9,6 +9,8 @@ local M = Base:extend{
     用四个数字和 + − × ÷ 算出 24。
 
 • 点击两个数字，再点击下方运算符，得到一个新数字
+• 先点的数字在左，后点的在右，所以减法和除法要注意顺序
+• 计算后结果会自动选中，直接再点一个数字和运算符即可继续
 • 重复操作，直到只剩一个数字
 • 结果正好是 24 即获胜；不是 24 可以撤销
 • “提示”会给出当前数字的一种解法
@@ -45,9 +47,9 @@ local function fdiv(a, b)
 end
 
 local OPS = {
-    { id = "add", sym = "+", fn = fadd },
+    { id = "add", sym = "+", fn = fadd, commutative = true },
     { id = "sub", sym = "−", fn = fsub },
-    { id = "mul", sym = "×", fn = fmul },
+    { id = "mul", sym = "×", fn = fmul, commutative = true },
     { id = "div", sym = "÷", fn = fdiv },
 }
 
@@ -61,18 +63,26 @@ local function solve(list)
     for i = 1, #list do
         for j = i + 1, #list do
             for _, op in ipairs(OPS) do
-                local r = op.fn(list[i].v, list[j].v)
-                if r then
-                    local rest = {}
-                    for k = 1, #list do
-                        if k ~= i and k ~= j then rest[#rest + 1] = list[k] end
+                -- Subtraction and division depend on operand order, so try
+                -- both arrangements; addition and multiplication do not.
+                local combos = { { list[i], list[j] } }
+                if not op.commutative then
+                    combos[2] = { list[j], list[i] }
+                end
+                for _, pair in ipairs(combos) do
+                    local r = op.fn(pair[1].v, pair[2].v)
+                    if r then
+                        local rest = {}
+                        for k = 1, #list do
+                            if k ~= i and k ~= j then rest[#rest + 1] = list[k] end
+                        end
+                        rest[#rest + 1] = {
+                            v = r,
+                            e = "(" .. pair[1].e .. op.sym .. pair[2].e .. ")",
+                        }
+                        local solved = solve(rest)
+                        if solved then return solved end
                     end
-                    rest[#rest + 1] = {
-                        v = r,
-                        e = "(" .. list[i].e .. op.sym .. list[j].e .. ")",
-                    }
-                    local solved = solve(rest)
-                    if solved then return solved end
                 end
             end
         end
@@ -151,14 +161,16 @@ function M:applyOp(opId)
         self.message = _("请先选中两个数字")
         return
     end
-    local i, j = self.selected[1], self.selected[2]
-    if i > j then i, j = j, i end
+    -- Keep the tap order: the first selected number is the left operand and
+    -- the second is the right operand. This matters for subtraction and
+    -- division (which may yield negative or fractional results).
+    local a, b = self.selected[1], self.selected[2]
     local op
     for _, o in ipairs(OPS) do
         if o.id == opId then op = o end
     end
     if not op then return end
-    local result = op.fn(self.tiles[i], self.tiles[j])
+    local result = op.fn(self.tiles[a], self.tiles[b])
     if not result then
         self.message = _("不能除以 0")
         return
@@ -168,9 +180,10 @@ function M:applyOp(opId)
         moves = self.moves,
         solved = self.solved,
     }
-    table.remove(self.tiles, j)
-    table.remove(self.tiles, i)
-    table.insert(self.tiles, i, result)
+    local lo, hi = math.min(a, b), math.max(a, b)
+    table.remove(self.tiles, hi)
+    table.remove(self.tiles, lo)
+    table.insert(self.tiles, lo, result)
     self.selected = {}
     self.moves = self.moves + 1
     self.message = nil
@@ -186,10 +199,19 @@ function M:applyOp(opId)
         else
             self.message = string.format(_("结果是 %s，不是 24"), self:tileText(result))
         end
+    else
+        -- 结果已经落在 lo 位置；自动选中它，方便马上参与下一步计算。
+        self.selected = { lo }
     end
 end
 
 function M:onControl(id)
+    for _, o in ipairs(OPS) do
+        if o.id == id then
+            self:applyOp(id)
+            return
+        end
+    end
     if id == "undo" then
         local st = table.remove(self.history)
         if st then
@@ -284,7 +306,7 @@ function M:drawContent(bb, area)
     U.text(bb, self.face_big, "= 24", area.x, target_y, area.w, U.scale(30), "center", true)
     local hint_y = target_y + U.scale(42)
     U.paragraph(bb, self.face_small,
-        _("加法 + · 减法 − · 乘法 × · 除法 ÷\n点击数字选中，再点运算符。"),
+        _("加法 + · 减法 − · 乘法 × · 除法 ÷\n点击数字选中，再点运算符。\n结果会自动选中。"),
         area.x + U.scale(10), hint_y, area.w - U.scale(20), area.h - (hint_y - area.y),
         U.scale(4))
 end
