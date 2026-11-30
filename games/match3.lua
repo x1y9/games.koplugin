@@ -8,7 +8,7 @@ local M = Base:extend{
     help_text = _([[
     交换相邻的两个图案，让三个或更多相同图案连成一线。
 
-• 点击一个图案，再点击它上/下/左/右的图案交换
+• 点击一个图案，再点击相邻图案交换；也可从图案向相邻方向滑动
 • 交换后不能消除会自动换回来
 • 消除后上方图案落下，可能产生连锁
 • 没有可消的组合时会自动重排
@@ -167,6 +167,20 @@ function M:canSwap(x1, y1, x2, y2)
     return true
 end
 
+function M:performSwap(x1, y1, x2, y2)
+    if not self:canSwap(x1, y1, x2, y2) then
+        self.selected = { x = x2, y = y2 }
+        self.message = _("这两个图案不能交换")
+        return false
+    end
+    self.selected = nil
+    self.moves = self.moves + 1
+    self.busy = true
+    self.combo = 0
+    self:resolve()
+    return true
+end
+
 function M:hasMoves()
     for y = 1, N do
         for x = 1, N do
@@ -220,16 +234,22 @@ function M:onContentTap(x, y)
         self.selected = nil
         return
     end
-    if not self:canSwap(a.x, a.y, cx, cy) then
-        self.selected = { x = cx, y = cy }
-        self.message = _("这两个图案不能交换")
-        return
-    end
-    self.selected = nil
-    self.moves = self.moves + 1
-    self.busy = true
-    self.combo = 0
-    self:resolve()
+    self:performSwap(a.x, a.y, cx, cy)
+end
+
+function M:onContentSwipe(dir, x, y)
+    if self.busy or self.finished or not self.grid then return end
+    local cx, cy = U.cellAt(self.grid, x, y)
+    if not cx then return end
+    local dx, dy = 0, 0
+    if dir == "left" then dx = -1
+    elseif dir == "right" then dx = 1
+    elseif dir == "up" then dy = -1
+    elseif dir == "down" then dy = 1
+    else return end
+    local tx, ty = cx + dx, cy + dy
+    if tx < 1 or tx > N or ty < 1 or ty > N then return end
+    self:performSwap(cx, cy, tx, ty)
 end
 
 function M:onControl(id)

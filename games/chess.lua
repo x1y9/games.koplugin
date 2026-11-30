@@ -20,7 +20,7 @@ local M = Base:extend{
     },
 }
 
-local LETTER = { K = "K", Q = "Q", R = "R", B = "B", N = "N", P = "P" }
+local PIECE_NAME = { K = _("王"), Q = _("后"), R = _("车"), B = _("象"), N = _("马"), P = _("兵") }
 local VALUE = { P = 100, N = 320, B = 330, R = 500, Q = 900, K = 20000 }
 local FILES = "abcdefgh"
 
@@ -59,7 +59,7 @@ local function attacked(b, x, y, bySide)
         local p = inBoard(px, py) and b[py][px]
         return p and p.side == bySide and (kind == nil or p.kind == kind)
     end
-    local pawn_y = bySide == 1 and y + 1 or y - 1
+    local pawn_y = bySide == 1 and y - 1 or y + 1
     if enemy(x - 1, pawn_y, "P") or enemy(x + 1, pawn_y, "P") then return true end
     for _, d in ipairs({ { 1, 2 }, { 2, 1 }, { 2, -1 }, { 1, -2 }, { -1, -2 }, { -2, -1 }, { -2, 1 }, { -1, 2 } }) do
         if enemy(x + d[1], y + d[2], "N") then return true end
@@ -118,9 +118,9 @@ local function pseudo(b, st, side)
         for x = 1, 8 do
             local p = b[y][x]
             if p and p.side == side then
-                local dir = side == 1 and -1 or 1
+                local dir = side == 1 and 1 or -1
                 local start = side == 1 and 2 or 7
-                local last = side == 1 and 1 or 8
+                local last = side == 1 and 8 or 1
                 if p.kind == "P" then
                     local fy = y + dir
                     if inBoard(x, fy) then
@@ -321,7 +321,7 @@ end
 function M:moveName(m)
     local p = self.board[m.y][m.x]
     if not p then return "" end
-    return string.format("%s%s %s→%s", self:sideName(p.side), LETTER[p.kind],
+    return string.format("%s%s %s→%s", self:sideName(p.side), PIECE_NAME[p.kind],
         self:square(m.x, m.y), self:square(m.tx, m.ty))
 end
 
@@ -499,12 +499,12 @@ function M:drawContent(bb, area)
                 local cx, cy = r.x + r.w / 2, r.y + r.h / 2
                 if p.side == 2 then
                     U.disc(bb, cx, cy, rad, U.BLACK)
-                    U.text(bb, self.face_title, LETTER[p.kind], cx - rad, cy - rad,
+                    U.text(bb, self.face_title, PIECE_NAME[p.kind], cx - rad, cy - rad,
                         rad * 2, rad * 2, "center", true, U.WHITE)
                 else
                     U.disc(bb, cx, cy, rad, U.WHITE)
                     U.ring(bb, cx, cy, rad, thick, U.BLACK)
-                    U.text(bb, self.face_title, LETTER[p.kind], cx - rad, cy - rad,
+                    U.text(bb, self.face_title, PIECE_NAME[p.kind], cx - rad, cy - rad,
                         rad * 2, rad * 2, "center", true)
                 end
                 if self.selected and self.selected.x == x and self.selected.y == y then

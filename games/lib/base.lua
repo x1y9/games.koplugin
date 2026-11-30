@@ -215,7 +215,7 @@ function Base:onSwipe(arg, ges)
     local start = ges.pos
     if dir and start and U.inRect(start.x, start.y, self.content) then
         if self.onContentSwipe then
-            self:onContentSwipe(dir)
+            self:onContentSwipe(dir, start.x, start.y)
             self:refresh()
             return true
         end
