@@ -1,5 +1,6 @@
 local Base = require("games/lib/base")
 local U = require("games/lib/util")
+local AI = require("games/lib/xiangqi_ai")
 local _ = require("gettext")
 
 local M = Base:extend{
@@ -24,8 +25,6 @@ local GLYPH = {
     K = { "帅", "将" }, A = { "仕", "士" }, E = { "相", "象" },
     H = { "马", "马" }, R = { "车", "车" }, C = { "炮", "炮" }, P = { "兵", "卒" },
 }
-local VALUE = { K = 100000, R = 900, C = 500, H = 450, A = 200, E = 200, P = 100 }
-
 local function piece(side, kind) return { side = side, kind = kind } end
 
 local function initialBoard()
@@ -54,235 +53,10 @@ local function copyBoard(b)
     return n
 end
 
-local function inBoard(x, y) return x >= 1 and x <= 9 and y >= 1 and y <= 10 end
-
-local function palace(side, x, y)
-    if x < 4 or x > 6 then return false end
-    if side == 1 then return y >= 8 and y <= 10 end
-    return y >= 1 and y <= 3
-end
-
-local function pseudoMoves(b, side)
-    local out = {}
-    local function add(x, y, tx, ty)
-        if not inBoard(tx, ty) then return end
-        local t = b[ty][tx]
-        if not t or t.side ~= side then
-            out[#out + 1] = { x = x, y = y, tx = tx, ty = ty }
-        end
-    end
-    for y = 1, 10 do
-        for x = 1, 9 do
-            local p = b[y][x]
-            if p and p.side == side then
-                local k = p.kind
-                if k == "K" then
-                    for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
-                        local nx, ny = x + d[1], y + d[2]
-                        if palace(side, nx, ny) then add(x, y, nx, ny) end
-                    end
-                elseif k == "A" then
-                    for _, d in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
-                        local nx, ny = x + d[1], y + d[2]
-                        if palace(side, nx, ny) then add(x, y, nx, ny) end
-                    end
-                elseif k == "E" then
-                    for _, d in ipairs({ { 2, 2 }, { 2, -2 }, { -2, 2 }, { -2, -2 } }) do
-                        local nx, ny = x + d[1], y + d[2]
-                        local ex, ey = x + d[1] / 2, y + d[2] / 2
-                        local own = side == 1 and ny >= 6 or ny <= 5
-                        if inBoard(nx, ny) and own and not b[ey][ex] then add(x, y, nx, ny) end
-                    end
-                elseif k == "H" then
-                    local jumps = {
-                        { 1, 2, 0, 1 }, { -1, 2, 0, 1 }, { 1, -2, 0, -1 }, { -1, -2, 0, -1 },
-                        { 2, 1, 1, 0 }, { 2, -1, 1, 0 }, { -2, 1, -1, 0 }, { -2, -1, -1, 0 },
-                    }
-                    for _, j in ipairs(jumps) do
-                        local nx, ny = x + j[1], y + j[2]
-                        if inBoard(nx, ny) and not b[y + j[4]][x + j[3]] then add(x, y, nx, ny) end
-                    end
-                elseif k == "R" or k == "C" then
-                    for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
-                        local nx, ny = x + d[1], y + d[2]
-                        local screen = 0
-                        while inBoard(nx, ny) do
-                            local t = b[ny][nx]
-                            if k == "R" then
-                                if not t then
-                                    out[#out + 1] = { x = x, y = y, tx = nx, ty = ny }
-                                else
-                                    if t.side ~= side then
-                                        out[#out + 1] = { x = x, y = y, tx = nx, ty = ny }
-                                    end
-                                    break
-                                end
-                            else
-                                if screen == 0 then
-                                    if not t then
-                                        out[#out + 1] = { x = x, y = y, tx = nx, ty = ny }
-                                    else
-                                        screen = 1
-                                    end
-                                else
-                                    if t then
-                                        if t.side ~= side then
-                                            out[#out + 1] = { x = x, y = y, tx = nx, ty = ny }
-                                        end
-                                        break
-                                    end
-                                end
-                            end
-                            nx, ny = nx + d[1], ny + d[2]
-                        end
-                    end
-                elseif k == "P" then
-                    local dy = side == 1 and -1 or 1
-                    add(x, y, x, y + dy)
-                    local crossed = side == 1 and y <= 5 or y >= 6
-                    if crossed then
-                        add(x, y, x - 1, y)
-                        add(x, y, x + 1, y)
-                    end
-                end
-            end
-        end
-    end
-    return out
-end
-
-local function findKing(b, side)
-    for y = 1, 10 do
-        for x = 1, 9 do
-            local p = b[y][x]
-            if p and p.side == side and p.kind == "K" then return x, y end
-        end
-    end
-end
-
---- Is (x, y) attacked by `bySide`? (includes flying generals only via safe()).
-local function attacked(b, x, y, bySide)
-    local function enemy(px, py, kind)
-        local p = inBoard(px, py) and b[py][px]
-        return p and p.side == bySide and p.kind == kind
-    end
-    -- pawns / soldiers: forward attack plus sideways after crossing the river
-    local pawn_from_y = bySide == 1 and y + 1 or y - 1
-    if enemy(x, pawn_from_y, "P") then return true end
-    local crossed = bySide == 1 and y <= 5 or y >= 6
-    if crossed and (enemy(x - 1, y, "P") or enemy(x + 1, y, "P")) then return true end
-    -- horses, respecting the leg of the attacking horse
-    local jumps = {
-        { 1, 2, 0, 1 }, { -1, 2, 0, 1 }, { 1, -2, 0, -1 }, { -1, -2, 0, -1 },
-        { 2, 1, 1, 0 }, { 2, -1, 1, 0 }, { -2, 1, -1, 0 }, { -2, -1, -1, 0 },
-    }
-    for _, j in ipairs(jumps) do
-        local ax, ay = x - j[1], y - j[2]
-        local lx, ly = ax + j[3], ay + j[4]
-        if enemy(ax, ay, "H") and inBoard(lx, ly) and not b[ly][lx] then return true end
-    end
-    -- advisors (only inside their palace)
-    for _, d in ipairs({ { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }) do
-        local ax, ay = x + d[1], y + d[2]
-        if palace(bySide, ax, ay) and enemy(ax, ay, "A") then return true end
-    end
-    -- king / general next to the square
-    for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
-        if enemy(x + d[1], y + d[2], "K") then return true end
-    end
-    -- rook / cannon along the four rays
-    for _, d in ipairs({ { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }) do
-        local nx, ny = x + d[1], y + d[2]
-        local seen = 0
-        while inBoard(nx, ny) do
-            local p = b[ny][nx]
-            if p then
-                if seen == 0 then
-                    if p.side == bySide and p.kind == "R" then return true end
-                    seen = 1
-                else
-                    if p.side == bySide and p.kind == "C" then return true end
-                    break
-                end
-            end
-            nx, ny = nx + d[1], ny + d[2]
-        end
-    end
-    return false
-end
-
-local function safe(b, side)
-    local kx, ky = findKing(b, side)
-    if not kx then return false end
-    local ox, oy = findKing(b, 3 - side)
-    if ox and ox == kx then
-        local clear = true
-        local lo, hi = math.min(ky, oy) + 1, math.max(ky, oy) - 1
-        for yy = lo, hi do
-            if b[yy][kx] then clear = false end
-        end
-        if clear then return false end
-    end
-    return not attacked(b, kx, ky, 3 - side)
-end
-
-local function apply(b, m)
-    local n = copyBoard(b)
-    n[m.ty][m.tx] = n[m.y][m.x]
-    n[m.y][m.x] = nil
-    return n
-end
-
-local function legalMoves(b, side)
-    local out = {}
-    for _, m in ipairs(pseudoMoves(b, side)) do
-        if safe(apply(b, m), side) then out[#out + 1] = m end
-    end
-    return out
-end
-
-local function evaluate(b, side)
-    local score = 0
-    for y = 1, 10 do
-        for x = 1, 9 do
-            local p = b[y][x]
-            if p then
-                local v = VALUE[p.kind] or 0
-                if p.kind == "P" then
-                    local adv = p.side == 1 and (10 - y) or (y - 1)
-                    v = v + adv * 6
-                end
-                score = score + (p.side == side and v or -v)
-            end
-        end
-    end
-    return score + (math.random() - 0.5) * 4
-end
-
-local function negamax(b, side, depth, alpha, beta)
-    if depth <= 0 then return evaluate(b, side) end
-    local moves = legalMoves(b, side)
-    if #moves == 0 then return -90000 + depth end
-    local best = -1e9
-    for _, m in ipairs(moves) do
-        local s = -negamax(apply(b, m), 3 - side, depth - 1, -beta, -alpha)
-        if s > best then best = s end
-        if best > alpha then alpha = best end
-        if alpha >= beta then break end
-    end
-    return best
-end
-
-local function bestMove(b, side, depth)
-    local moves = legalMoves(b, side)
-    if #moves == 0 then return nil end
-    local best, bm = -1e9, moves[1]
-    for _, m in ipairs(moves) do
-        local s = -negamax(apply(b, m), 3 - side, depth - 1, -1e9, 1e9)
-        if s > best then best, bm = s, m end
-    end
-    return bm
-end
+local legalMoves = AI.legalMoves
+local findKing = AI.findKing
+local attacked = AI.attacked
+local bestMove = AI.bestMove
 
 function M:resetGame()
     self.board = initialBoard()
@@ -385,8 +159,10 @@ end
 function M:computerMove(token)
     if self._closed or self.finished then return end
     if token and token ~= self.ai_token then return end
-    local depth = self:opt("level") == 1 and 1 or 2
-    local m = bestMove(self.board, self.turn, depth)
+    local strong = self:opt("level") == 2
+    local depth = strong and 4 or 3
+    local time_limit = strong and 1.6 or 0.7
+    local m = bestMove(self.board, self.turn, depth, time_limit)
     self.busy = false
     if m then
         self:doMove(m)
@@ -450,7 +226,7 @@ function M:onControl(id)
         self.message = st and _("已撤销") or nil
     elseif id == "hint" then
         if self.busy or self.finished then return end
-        local m = bestMove(self.board, self.turn, 1)
+        local m = bestMove(self.board, self.turn, 3, 0.8)
         if m then
             self.message = _("建议：") .. self:moveLabel(m)
         else
