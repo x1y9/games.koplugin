@@ -232,22 +232,28 @@ function M:drawContent(bb, area)
     local thick = math.max(2, U.scale(1))
     U.fill(bb, g.x, g.y, g.w, g.h, U.WHITE)
     local face = self.n <= 12 and self.face_text or self.face_small
+    local mine_face = self.n <= 12 and self.face_big or self.face_text
     for y = 1, self.n do
         for x = 1, self.n do
             local r = U.cell(g, x, y)
-            U.border(bb, r.x, r.y, r.w, r.h, thin, U.BLACK)
             if self.open[y][x] then
                 if self.board[y][x] == -1 then
-                    U.disc(bb, r.x + r.w / 2, r.y + r.h / 2, math.max(2, r.w * 0.22), U.BLACK)
+                    U.text(bb, mine_face, "💣", r.x, r.y, r.w, r.h, "center", true)
                 elseif self.board[y][x] > 0 then
                     U.text(bb, face, self.board[y][x], r.x, r.y, r.w, r.h, "center", true)
                 end
-            elseif self.flag[y][x] then
-                U.cross(bb, r, thick, U.BLACK, math.max(3, r.w * 0.26))
             else
-                U.fill(bb, r.x + math.floor(r.w / 2) - thin, r.y + math.floor(r.h / 2) - thin,
-                    thin * 2, thin * 2, U.BLACK)
+                local inset = math.max(1, thin)
+                -- Grey dither distinguishes covered cells from opened, white 0s.
+                U.dither(bb, r.x + inset, r.y + inset, r.w - inset * 2, r.h - inset * 2,
+                    U.BLACK, 3)
+                if self.flag[y][x] then
+                    local cross_inset = math.max(3, r.w * 0.26)
+                    U.cross(bb, r, thick + 2, U.WHITE, cross_inset)
+                    U.cross(bb, r, thick, U.BLACK, cross_inset)
+                end
             end
+            U.border(bb, r.x, r.y, r.w, r.h, thin, U.BLACK)
         end
     end
     U.border(bb, g.x - thick, g.y - thick, g.w + thick * 2, g.h + thick * 2, thick)
@@ -257,7 +263,7 @@ function M:drawContent(bb, area)
             for x = 1, self.n do
                 if self.board[y][x] == -1 and not self.flag[y][x] and not self.open[y][x] then
                     local r = U.cell(g, x, y)
-                    U.disc(bb, r.x + r.w / 2, r.y + r.h / 2, math.max(2, r.w * 0.18), U.BLACK)
+                    U.text(bb, mine_face, "💣", r.x, r.y, r.w, r.h, "center", true)
                 end
             end
         end

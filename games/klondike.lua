@@ -157,8 +157,20 @@ function M:moveTo(kind, dest)
     if not s then return false end
     local src = self:sourcePile()
     if not src then return false end
+    -- The selection can become stale when something else changes the piles
+    -- (notably "自动收牌"). Never index a missing card here: doing so used to
+    -- raise an error and take the whole reader down.
+    local first = src[s.index]
+    if not first or not first.up then
+        self.selected = nil
+        return false
+    end
     local moving = {}
     for i = s.index, #src do moving[#moving + 1] = src[i] end
+    if #moving == 0 then
+        self.selected = nil
+        return false
+    end
     local ok = false
     if kind == "foundation" and #moving == 1 then
         ok = self:canOnFoundation(moving[1], dest)
@@ -209,6 +221,9 @@ function M:checkWin()
 end
 
 function M:autoCollect()
+    -- Auto-collect rearranges the piles behind the player's back, so any
+    -- pending selection may point at a card that has just been moved away.
+    self.selected = nil
     local moved = false
     while true do
         local found = false

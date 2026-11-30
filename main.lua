@@ -5,7 +5,6 @@ The plugin is a thin shell: every game lives in its own module under
 games/ and shares the window/input/refresh logic from lib/base.lua.
 ]]
 
-local Device = require("device")
 local InfoMessage = require("ui/widget/infomessage")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
@@ -56,17 +55,17 @@ local CATEGORIES = {
             { module = "games/spotdiff",    name = "spotdiff",    text = _("找不同") },
             { module = "games/schulte",     name = "schulte",     text = _("舒尔特方格") },
             { module = "games/2048",        name = "2048",        text = _("2048") },
+            { module = "games/bubble",      name = "bubble",      text = _("泡泡龙") },
         },
     },
     {
-        text = _("街机"),
+        text = _("动作"),
         games = {
             { module = "games/snake",       name = "snake",       text = _("贪吃蛇") },
             { module = "games/tetris",      name = "tetris",      text = _("俄罗斯方块") },
             { module = "games/breakout",    name = "breakout",    text = _("打砖块") },
             { module = "games/dino",        name = "dino",        text = _("小恐龙") },
             { module = "games/flappy",      name = "flappy",      text = _("像素鸟") },
-            { module = "games/bubble",      name = "bubble",      text = _("泡泡龙") },
         },
     },
     {
@@ -98,28 +97,6 @@ function Games:openGame(entry)
     UIManager:show(widget, "full")
 end
 
-function Games:showRecords()
-    local lines = { _("游戏记录"), "" }
-    -- 注意：循环变量不能用 `_`，否则会遮蔽顶部的 gettext 函数 `_`。
-    for i, cat in ipairs(CATEGORIES) do
-        lines[#lines + 1] = "【" .. cat.text .. "】"
-        for j, g in ipairs(cat.games) do
-            local best = tonumber(G_reader_settings:readSetting("games_" .. g.name .. "_best"))
-            local wins = tonumber(G_reader_settings:readSetting("games_" .. g.name .. "_wins"))
-            local parts = {}
-            if best then parts[#parts + 1] = _("最佳 ") .. tostring(best) end
-            if wins then parts[#parts + 1] = _("胜局 ") .. tostring(wins) end
-            lines[#lines + 1] = string.format("%s：%s", g.text,
-                #parts > 0 and table.concat(parts, "  ") or _("暂无"))
-        end
-    end
-    UIManager:show(InfoMessage:new{
-        text = table.concat(lines, "\n"),
-        width_factor = 0.86,
-        height = math.floor(Device.screen:getHeight() * 0.75),
-    })
-end
-
 function Games:addToMainMenu(menu_items)
     local category_items = {}
     for _, cat in ipairs(CATEGORIES) do
@@ -135,10 +112,6 @@ function Games:addToMainMenu(menu_items)
             sub_item_table = items,
         }
     end
-    category_items[#category_items + 1] = {
-        text = _("游戏记录"),
-        callback = function() self:showRecords() end,
-    }
     menu_items.games = {
         text = _("墨水屏游戏"),
         sorting_hint = "tools",
