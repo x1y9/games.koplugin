@@ -1,34 +1,16 @@
 # 墨水屏游戏（games.koplugin）
 
-为 KOReader 编写的 35 款单机小游戏。所有界面只使用纯黑和纯白，不依赖灰度或彩色；没有广告、联网和账号，适合墨水屏阅读器。
+为 KOReader 编写的 35 款单机小游戏。所有界面只使用纯黑和纯白，不依赖灰度或彩色；没有广告、联网和账号，适合墨水屏阅读器，在kindle KPW3上已经验证。
 
-游戏支持触摸屏、实体方向键和翻页键。除动作类需要连续动画的游戏外，其余游戏都只在操作后刷新，尽量减少闪烁和耗电。
 
 ## 安装
 
-1. 把整个目录放到 KOReader 的插件目录，并确保目录名以 `.koplugin` 结尾：
-
-   ```text
-   koreader/plugins/games.koplugin/
-   ```
-
-   在 WSL2 中通常是：
-
-   ```bash
-   ~/.config/koreader/plugins/games.koplugin
-   ```
-
-   也可以使用软链接：
-
-   ```bash
-   ln -s /path/to/games.koplugin ~/.config/koreader/plugins/games.koplugin
-   ```
-
+1. 把整个目录放到 KOReader 的插件目录，并确保目录名以 `.koplugin` 结尾，比如 koreader/plugins/games.koplugin
+   
 2. 重启 KOReader。
 
 3. 打开：**主菜单 → 工具 → 墨水屏游戏**。
 
-> 注意：KOReader 只扫描以 `.koplugin` 结尾的目录。`games.koplugins`（复数）不会被加载。
 
 ## 游戏列表
 
@@ -53,7 +35,7 @@
 | 数织 | 根据行列数字填格 |
 | 扫雷 | 标记雷区，翻开全部安全格 |
 | 点灯游戏 | 点亮全部灯，十字翻转 |
-| 推箱子 | 把箱子推到目标点 |
+| 推箱子 | 20 个精选关卡，从入门到挑战 |
 | 华容道 | 移动方块让曹操脱身 |
 | 数字华容道 | 1–15 数字滑块 |
 | 迷宫 | 从入口走到出口 |
@@ -144,6 +126,21 @@ games.koplugin/
 每个游戏都是独立的模块，共用 `games/lib/base.lua` 提供的窗口和输入框架。
 
 ## 开发说明
+
+游戏支持触摸屏、实体方向键和翻页键。除动作类需要连续动画的游戏外，其余游戏都只在操作后刷新，尽量减少闪烁和耗电。
+
+开发可以在wsl2下进行，在 WSL2 中插件目录通常是：
+
+   ```bash
+   ~/.config/koreader/plugins/games.koplugin
+   ```
+
+   也可以使用软链接：
+
+   ```bash
+   ln -s /path/to/games.koplugin ~/.config/koreader/plugins/games.koplugin
+   ```
+
 
 新增游戏时：
 
