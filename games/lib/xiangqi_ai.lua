@@ -14,6 +14,9 @@ local AI = {}
 
 local INF = 1e9
 local MATE = 100000
+-- Larger than any mate score so the engine never stalls by repeating a
+-- position when a non-repeating legal move exists.
+local REPEAT_PENALTY = 300000
 
 local VALUE = {
     K = 100000,
@@ -38,6 +41,26 @@ local ELEPHANT_MOVES = { { 2, 2 }, { 2, -2 }, { -2, 2 }, { -2, -2 } }
 
 local function inBoard(x, y)
     return x >= 1 and x <= 9 and y >= 1 and y <= 10
+end
+
+--- Compact key identifying a position including the side to move.
+function AI.positionKey(b, side)
+    local parts, n = {}, 0
+    for y = 1, 10 do
+        local row = b[y]
+        for x = 1, 9 do
+            n = n + 1
+            local p = row[x]
+            if p then
+                parts[n] = p.side == 1 and p.kind or p.kind:lower()
+            else
+                parts[n] = "."
+            end
+        end
+    end
+    n = n + 1
+    parts[n] = side == 1 and "r" or "b"
+    return table.concat(parts)
 end
 
 local function palace(side, x, y)
@@ -523,9 +546,20 @@ local function searchRoot(b, side, depth, ctx, previous)
     local bestMove, bestScore = moves[1], -INF
     for _, m in ipairs(moves) do
         local cap = makeMove(b, m)
+        local key = ctx.seen and AI.positionKey(b, 3 - side) or nil
         local score = -negamax(b, 3 - side, depth - 1, -beta, -alpha, 1, ctx)
         unmakeMove(b, m, cap)
         if ctx.aborted then return nil, nil end
+        if key and ctx.seen[key] and ctx.seen[key] > 0 then
+            score = score - REPEAT_PENALTY * math.min(ctx.seen[key], 3)
+        end
+        local last = ctx.last_move
+        if last and not cap
+                and m.x == last.tx and m.y == last.ty
+                and m.tx == last.x and m.ty == last.y then
+            -- Undoing our own previous move just shuffles a piece back and forth.
+            score = score - REPEAT_PENALTY
+        end
         if score > bestScore then bestScore, bestMove = score, m end
         if bestScore > alpha then alpha = bestScore end
     end
@@ -534,8 +568,11 @@ end
 
 --- Pick a move for `side`.
 --- `depth` is the maximum iterative-deepening depth (a time limit usually
---- stops earlier).  The board is restored before returning.
-function AI.bestMove(b, side, depth, time_limit)
+--- stops earlier).  `opts` may contain:
+---   seen: map of position keys already played to their occurrence count
+---   last_move: this side's previous move, to avoid shuffling back and forth
+--- The board is restored before returning.
+function AI.bestMove(b, side, depth, time_limit, opts)
     depth = math.max(1, depth or 2)
     local root = AI.legalMoves(b, side)
     if #root == 0 then return nil end
@@ -546,7 +583,12 @@ function AI.bestMove(b, side, depth, time_limit)
     local deadline = time_limit and (start + time_limit) or nil
     local best = root[1]
     for d = 1, depth do
-        local ctx = { nodes = 0, deadline = deadline }
+        local ctx = {
+            nodes = 0,
+            deadline = deadline,
+            seen = opts and opts.seen,
+            last_move = opts and opts.last_move,
+        }
         local m = searchRoot(b, side, d, ctx, best)
         if ctx.aborted then break end
         if m then best = m end

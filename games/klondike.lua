@@ -106,6 +106,7 @@ function M:canOnTableau(card, pile)
 end
 
 function M:canOnFoundation(card, suit)
+    if card.suit ~= suit then return false end
     local pile = self.found[suit]
     if #pile == 0 then return card.rank == 1 end
     return pile[#pile].rank + 1 == card.rank

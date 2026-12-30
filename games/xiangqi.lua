@@ -70,6 +70,7 @@ function M:resetGame()
     self.busy = false
     self.checked = false
     self.wins = self:getBest("wins") or 0
+    self.last_ai_move = nil
     self.finished = false
     self.winner = nil
     self.message = nil
@@ -121,7 +122,13 @@ function M:doMove(m)
     local mover = self.board[m.y][m.x]
     local captured = self.board[m.ty][m.tx]
     local label = self:moveLabel(m, mover)
-    self.history[#self.history + 1] = { board = copyBoard(self.board), turn = self.turn, moves = self.moves }
+    self.history[#self.history + 1] = {
+        board = copyBoard(self.board), turn = self.turn, moves = self.moves,
+        last_ai_move = self.last_ai_move,
+    }
+    if mover.side == 2 then
+        self.last_ai_move = { x = m.x, y = m.y, tx = m.tx, ty = m.ty }
+    end
     self.board[m.ty][m.tx] = mover
     self.board[m.y][m.x] = nil
     self.last = { x = m.x, y = m.y, tx = m.tx, ty = m.ty }
@@ -140,6 +147,18 @@ function M:doMove(m)
             self:setBest(self.wins, "wins")
         end
         self.message = string.format(_("%s胜！%s"), self:sideName(self.turn), self.message or "")
+        self:refresh("full")
+        return
+    end
+    local key = AI.positionKey(self.board, opp)
+    local repeats = 0
+    for _, st in ipairs(self.history) do
+        if AI.positionKey(st.board, st.turn) == key then repeats = repeats + 1 end
+    end
+    if repeats >= 2 then
+        self.finished = true
+        self.winner = 0
+        self.message = _("三次重复局面，和棋")
         self:refresh("full")
         return
     end
@@ -162,7 +181,17 @@ function M:computerMove(token)
     local strong = self:opt("level") == 2
     local depth = strong and 4 or 3
     local time_limit = strong and 1.6 or 0.7
-    local m = bestMove(self.board, self.turn, depth, time_limit)
+    local seen = {}
+    for _, st in ipairs(self.history) do
+        local key = AI.positionKey(st.board, st.turn)
+        seen[key] = (seen[key] or 0) + 1
+    end
+    local cur = AI.positionKey(self.board, self.turn)
+    seen[cur] = (seen[cur] or 0) + 1
+    local m = bestMove(self.board, self.turn, depth, time_limit, {
+        seen = seen,
+        last_move = self.last_ai_move,
+    })
     self.busy = false
     if m then
         self:doMove(m)
@@ -213,6 +242,7 @@ function M:onControl(id)
             self.board = st.board
             self.turn = st.turn
             self.moves = st.moves
+            self.last_ai_move = st.last_ai_move
         end
         local st = table.remove(self.history)
         if st then restore(st) end
@@ -226,7 +256,14 @@ function M:onControl(id)
         self.message = st and _("已撤销") or nil
     elseif id == "hint" then
         if self.busy or self.finished then return end
-        local m = bestMove(self.board, self.turn, 3, 0.8)
+        local seen = {}
+        for _, st in ipairs(self.history) do
+            local key = AI.positionKey(st.board, st.turn)
+            seen[key] = (seen[key] or 0) + 1
+        end
+        local cur = AI.positionKey(self.board, self.turn)
+        seen[cur] = (seen[cur] or 0) + 1
+        local m = bestMove(self.board, self.turn, 3, 0.8, { seen = seen })
         if m then
             self.message = _("建议：") .. self:moveLabel(m)
         else
@@ -245,6 +282,9 @@ end
 
 function M:getStatus()
     if self.finished then
+        if self.winner == 0 then
+            return string.format(_("和棋 · 共 %d 步 · 胜局 %d"), self.moves, self.wins)
+        end
         return string.format(_("%s胜！共 %d 步 · 胜局 %d"), self:sideName(self.winner or self.turn), self.moves, self.wins)
     end
     local s = string.format(_("%s走棋 · 第 %d 步 · 胜局 %d"), self:sideName(self.turn), self.moves + 1, self.wins)

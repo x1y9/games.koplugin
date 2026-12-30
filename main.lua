@@ -53,7 +53,6 @@ local CATEGORIES = {
             { module = "games/linkgame",    name = "linkgame",    text = _("连连看") },
             { module = "games/match3",      name = "match3",      text = _("消消乐") },
             { module = "games/spotdiff",    name = "spotdiff",    text = _("找不同") },
-            { module = "games/schulte",     name = "schulte",     text = _("舒尔特方格") },
             { module = "games/2048",        name = "2048",        text = _("2048") },
             { module = "games/bubble",      name = "bubble",      text = _("泡泡龙") },
         },
